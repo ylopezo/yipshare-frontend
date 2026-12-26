@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useSingleAction } from "@/lib/useSingleAction";
 import { LIGHT_BUTTON } from "./Modal";
+import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
+import { NeighborProfileModal } from "./NeighborProfileModal";
 
 const ARTICLE_STATUS = {
     available: { text: "Disponible", cssClass: "text-green-900" },
@@ -48,6 +51,9 @@ export function ArticleCard({ article, onView, onEdit }) {
 
 export function ArticleDetail({ article, onBack, onRequest, onDelete, deleteBlocked }) {
     const [duration, setDuration] = useState(article.durations[0]);
+    const [message, setMessage] = useState("");
+    const [request, requesting] = useSingleAction(onRequest);
+    const [showOwner, setShowOwner] = useState(false);
 
     return (
         <>
@@ -80,14 +86,17 @@ export function ArticleDetail({ article, onBack, onRequest, onDelete, deleteBloc
                 <hr className="my-4 border-neutral-300" />
 
                 <div className="flex items-center gap-4">
-                    <span className="text-neutral-500">
-                        <Icon name="user" size={44} />
-                    </span>
+                    <Avatar photo={article.ownerPhoto} size={48} />
 
                     <div className="min-w-0">
-                        <p className="m-0 break-words text-base font-bold text-azul">
-                            {article.owner} - {article.address}
-                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setShowOwner(true)}
+                            className="cursor-pointer break-words text-left text-base font-bold text-azul hover:underline"
+                        >
+                            {article.owner}
+                            {article.ownerUnit && ` - Dpto/Casa ${article.ownerUnit}`}
+                        </button>
 
                         <div
                             role="img"
@@ -132,10 +141,23 @@ export function ArticleDetail({ article, onBack, onRequest, onDelete, deleteBloc
                         </div>
                     </div>
 
+                    <label htmlFor="solicitud-mensaje" className="sr-only">
+                        Mensaje para el dueño
+                    </label>
+                    <textarea
+                        id="solicitud-mensaje"
+                        rows={2}
+                        maxLength={500}
+                        placeholder="Mensaje para el dueño (opcional)"
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        className="mx-auto mt-4 block w-full max-w-xs resize-none rounded-md border-[1.5px] border-borde bg-white px-3 py-2 text-sm text-neutral-700 outline-none"
+                    />
+
                     <button
                         type="button"
-                        disabled={article.status !== "available"}
-                        onClick={() => onRequest(duration)}
+                        disabled={article.status !== "available" || requesting}
+                        onClick={() => request(duration, message.trim())}
                         className="mx-auto mt-4 block w-full max-w-xs cursor-pointer rounded-md bg-azul py-2 text-base font-bold text-white hover:bg-azul-claro disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Solicitar Artículo
@@ -155,11 +177,13 @@ export function ArticleDetail({ article, onBack, onRequest, onDelete, deleteBloc
                     </button>
                     {deleteBlocked && (
                         <p className="mx-auto mb-0 mt-2 max-w-xs text-center text-xs text-neutral-500">
-                            No se puede eliminar mientras el artículo esté en préstamo.
+                            No se puede eliminar mientras el artículo esté reservado o en préstamo.
                         </p>
                     )}
                 </>
             )}
+
+            {showOwner && <NeighborProfileModal userId={article.ownerId} onClose={() => setShowOwner(false)} />}
         </>
     );
 }

@@ -85,11 +85,11 @@ export default function RequestsPage() {
                             ? `Se aceptará el condominio «${confirmation.request.name}» y ${confirmation.request.admin} será su administrador.`
                             : `Se denegará la solicitud del condominio «${confirmation.request.name}».`
                     }
-                    onConfirm={() => {
+                    onConfirm={async () => {
                         if (confirmation.action === "accept") {
-                            acceptRequest(confirmation.request);
+                            await acceptRequest(confirmation.request);
                         } else {
-                            denyRequest(confirmation.request.id);
+                            await denyRequest(confirmation.request.id);
                         }
                         setConfirmation(null);
                     }}

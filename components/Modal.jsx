@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSingleAction } from "@/lib/useSingleAction";
 
 export const DARK_BUTTON =
     "cursor-pointer rounded-[15px] bg-oscuro text-white transition hover:bg-oscuro-hover disabled:cursor-not-allowed disabled:opacity-50";
@@ -30,14 +31,17 @@ export function Modal({ children, onClose, label }) {
 }
 
 export function ConfirmDialog({ title, message, onConfirm, onCancel }) {
+    const [confirm, busy] = useSingleAction(onConfirm);
+
     return (
-        <Modal label={title} onClose={onCancel}>
+        <Modal label={title} onClose={() => !busy && onCancel()}>
             <div className="w-[min(90vw,340px)] rounded-2xl bg-white p-6 text-center">
                 <h2 className="m-0 text-lg font-bold text-azul">{title}</h2>
                 <p className="mb-0 mt-2 text-sm text-neutral-600">{message}</p>
                 <div className="mt-6 flex gap-3">
                     <button
                         type="button"
+                        disabled={busy}
                         onClick={onCancel}
                         className={`${LIGHT_BUTTON} flex-1 py-2 text-sm font-semibold`}
                     >
@@ -45,8 +49,9 @@ export function ConfirmDialog({ title, message, onConfirm, onCancel }) {
                     </button>
                     <button
                         type="button"
-                        onClick={onConfirm}
-                        className="flex-1 cursor-pointer rounded-[15px] bg-azul py-2 text-sm font-semibold text-white transition hover:bg-azul-claro"
+                        disabled={busy}
+                        onClick={() => confirm()}
+                        className="flex-1 cursor-pointer rounded-[15px] bg-azul py-2 text-sm font-semibold text-white transition hover:bg-azul-claro disabled:cursor-wait disabled:opacity-50"
                     >
                         Confirmar
                     </button>

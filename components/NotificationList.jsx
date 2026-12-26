@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useSingleAction } from "@/lib/useSingleAction";
+import { Icon } from "./Icon";
 import { APPROVED, REJECTED } from "@/lib/notifications";
 
 const UNITS = [
@@ -101,7 +103,9 @@ function Content({ notification }) {
     );
 }
 
-export function NotificationList({ notifications }) {
+export function NotificationList({ notifications, onDelete }) {
+    const [remove, removing] = useSingleAction(onDelete);
+
     return (
         <ul className="m-0 max-w-2xl list-none divide-y divide-neutral-200 overflow-hidden rounded-lg bg-white p-0">
             {notifications.map((notification) => (
@@ -120,6 +124,16 @@ export function NotificationList({ notifications }) {
                             <span className="sr-only">Sin leer</span>
                         </span>
                     )}
+
+                    <button
+                        type="button"
+                        aria-label="Eliminar notificación"
+                        disabled={removing}
+                        onClick={() => remove(notification.id)}
+                        className="shrink-0 cursor-pointer self-start rounded-full p-1 text-neutral-500 transition hover:bg-neutral-100"
+                    >
+                        <Icon name="close" size={16} />
+                    </button>
                 </li>
             ))}
         </ul>

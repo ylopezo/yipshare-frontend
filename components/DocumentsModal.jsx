@@ -5,6 +5,7 @@ import { documentUrl, getCondominiumDocuments } from "@/lib/condominiums";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { showError } from "@/lib/errors";
+import { useSingleAction } from "@/lib/useSingleAction";
 
 const LABELS = {
     ecrpcDocument: "Escritura Constitutiva del Régimen de Propiedad en Condominio",
@@ -24,6 +25,7 @@ async function openDocument(id) {
 }
 
 export function DocumentsModal({ request, onClose }) {
+    const [open, opening] = useSingleAction(openDocument);
     const [documents, setDocuments] = useState(undefined);
 
     useEffect(() => {
@@ -79,7 +81,8 @@ export function DocumentsModal({ request, onClose }) {
 
                                 <button
                                     type="button"
-                                    onClick={() => openDocument(doc.id)}
+                                    disabled={opening}
+                                    onClick={() => open(doc.id)}
                                     className="cursor-pointer text-xs font-semibold text-azul-claro underline-offset-2 hover:underline"
                                 >
                                     Abrir

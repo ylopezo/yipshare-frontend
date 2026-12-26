@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { NotificationList } from "./NotificationList";
-import { getCondominiumNotifications, markAsRead } from "@/lib/notifications";
+import { runAction } from "@/lib/articles";
+import { deleteNotification, getCondominiumNotifications, markAsRead } from "@/lib/notifications";
 
 export function CondominiumNotifications({ condominiumId, loanIds, onBack }) {
     const [notifications, setNotifications] = useState(null);
@@ -15,6 +16,11 @@ export function CondominiumNotifications({ condominiumId, loanIds, onBack }) {
             markAsRead(list);
         });
     }, [condominiumId, loanKey]);
+
+    async function remove(notificationId) {
+        if (await runAction(deleteNotification(notificationId)))
+            setNotifications((prev) => prev.filter((notification) => notification.id !== notificationId));
+    }
 
     return (
         <>
@@ -34,7 +40,7 @@ export function CondominiumNotifications({ condominiumId, loanIds, onBack }) {
                 <p className="mb-0 mt-4 text-sm text-neutral-500">No tienes notificaciones.</p>
             ) : (
                 <div className="mt-4">
-                    <NotificationList notifications={notifications} />
+                    <NotificationList notifications={notifications} onDelete={remove} />
                 </div>
             )}
         </>

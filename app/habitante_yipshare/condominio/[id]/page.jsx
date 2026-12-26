@@ -5,11 +5,13 @@ import { signOut } from "@/lib/session";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useSingleAction } from "@/lib/useSingleAction";
 import { useUrlState } from "@/lib/useUrlState";
 import { ArticleModal } from "@/components/ArticleModal";
 import { ArticleDetail, ArticleCard } from "@/components/ArticleView";
 import { CondominiumNotifications } from "@/components/CondominiumNotifications";
 import { Icon } from "@/components/Icon";
+import { UnreadBadge } from "@/components/UnreadBadge";
 import { useUser } from "@/components/RequireSession";
 import { ConfirmDialog } from "@/components/Modal";
 import { LoansView } from "@/components/LoansView";
@@ -19,7 +21,9 @@ import { average } from "@/lib/loans";
 import { getMyUnit, useCondominium } from "@/lib/condominiums";
 import { createReport } from "@/lib/reports";
 import {
+    cancelLoan,
     confirmCode,
+    deleteArticle,
     deleteMyAccount,
     generateCode,
     getMyProfile,
@@ -33,6 +37,7 @@ import {
 } from "@/lib/articles";
 import { showError } from "@/lib/errors";
 import { matchesSearch } from "@/lib/data";
+import { useCondominiumUnread } from "@/lib/notifications";
 
 const ITEM = "flex w-full items-center gap-3 px-4 py-3 text-sm font-medium";
 const HEADER_ICON = "cursor-pointer rounded-full p-1 text-white hover:bg-white/10";
@@ -47,6 +52,7 @@ export default function CondominiumPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [profile, setProfile] = useState(false);
     const [leaving, setLeaving] = useState(false);
+    const [deleting, setDeleting] = useState(null);
     const [profileData, setProfileData] = useState({});
     const [modal, setModal] = useState(null);
     const [detailId, setDetailId] = useUrlState("articulo", null);
@@ -55,6 +61,10 @@ export default function CondominiumPage() {
     const openedNotificationsHere = useRef(false);
     const received = ratings.filter((rating) => rating.to === me);
     const myRating = average(received);
+
+    const unread = useCondominiumUnread(id, loans, section === "notifications");
+
+    const [openProfile] = useSingleAction(loadProfile);
 
     const { loading, condominium } = useCondominium(id);
 
@@ -72,7 +82,7 @@ export default function CondominiumPage() {
         );
     }
 
-    async function openProfile() {
+    async function loadProfile() {
         const fresh = await getMyProfile();
 
         if (!fresh) {
@@ -102,8 +112,8 @@ export default function CondominiumPage() {
         if (await runAction(saveArticle(id, modal === "new" ? null : modal.id, data), refresh)) setModal(null);
     }
 
-    async function requestLoan(article, duration) {
-        if (!(await runAction(sendLoanRequest(article.id, duration), refresh))) return;
+    async function requestLoan(article, duration, message) {
+        if (!(await runAction(sendLoanRequest(article.id, duration, message), refresh))) return;
         setDetailId(null);
         setSection("loans");
     }
@@ -166,11 +176,12 @@ export default function CondominiumPage() {
 
                         <button
                             type="button"
-                            aria-label="Notificaciones"
+                            aria-label={unread > 0 ? `Notificaciones, ${unread} sin leer` : "Notificaciones"}
                             onClick={openNotifications}
-                            className={HEADER_ICON}
+                            className={`${HEADER_ICON} relative`}
                         >
                             <Icon name="bell" size={28} />
+                            <UnreadBadge count={unread} />
                         </button>
 
                         <button type="button" aria-label="Perfil" onClick={openProfile} className={HEADER_ICON}>
@@ -246,21 +257,24 @@ export default function CondominiumPage() {
                             loans={loans}
                             user={me}
                             onRespond={respond}
+                            onCancelLoan={(loan) => runAction(cancelLoan(loan.id), refresh)}
                             onGenerateCode={(loan) => generateCode(loan.id)}
                             onCode={registerCode}
                             ratings={ratings}
                             onRate={rate}
                         />
                     ) : section === "reports" ? (
-                        <ReportFormView loans={loans} user={me} onSend={report} />
+                        <ReportFormView condominiumId={id} loans={loans} user={me} onSend={report} />
                     ) : detail ? (
                         <ArticleDetail
                             key={detail.id}
                             article={detail}
                             onBack={() => setDetailId(null)}
                             onRequest={
-                                detail.owner !== me ? (duration) => requestLoan(detail, duration) : undefined
+                                detail.owner !== me ? (duration, message) => requestLoan(detail, duration, message) : undefined
                             }
+                            onDelete={detail.owner === me ? () => setDeleting(detail) : undefined}
+                            deleteBlocked={detail.status !== "available"}
                         />
                     ) : (
                         <>
@@ -330,6 +344,18 @@ export default function CondominiumPage() {
                     article={modal === "new" ? null : modal}
                     onSave={save}
                     onCancel={() => setModal(null)}
+                />
+            )}
+
+            {deleting && (
+                <ConfirmDialog
+                    title="¿Eliminar publicación?"
+                    message={`Se eliminará «${deleting.name}» y se cancelarán sus solicitudes pendientes.`}
+                    onConfirm={async () => {
+                        if (await runAction(deleteArticle(id, deleting.id), refresh)) setDetailId(null);
+                        setDeleting(null);
+                    }}
+                    onCancel={() => setDeleting(null)}
                 />
             )}
 

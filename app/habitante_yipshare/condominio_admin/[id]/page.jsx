@@ -5,11 +5,13 @@ import { signOut } from "@/lib/session";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useSingleAction } from "@/lib/useSingleAction";
 import { useUrlState } from "@/lib/useUrlState";
 import { ArticleModal } from "@/components/ArticleModal";
 import { ArticleDetail, ArticleCard } from "@/components/ArticleView";
 import { CondominiumNotifications } from "@/components/CondominiumNotifications";
 import { Icon } from "@/components/Icon";
+import { UnreadBadge } from "@/components/UnreadBadge";
 import { useUser } from "@/components/RequireSession";
 import { ConfirmDialog } from "@/components/Modal";
 import { ResidentProfileModal } from "@/components/ResidentProfileModal";
@@ -18,20 +20,25 @@ import { ReportsView } from "@/components/ReportsView";
 import { RequestsView } from "@/components/RequestsView";
 import { AllLoansView } from "@/components/AllLoansView";
 import { NeighborsView } from "@/components/NeighborsView";
+import { UnitsView } from "@/components/UnitsView";
 import {
     approveMember,
+    createUnit,
+    deleteUnit,
     getMembers,
     getMyUnit,
     getPendingMembers,
     getUnits,
     rejectMember,
     removeMember,
+    renameUnit,
     setLoanAccess,
     useCondominium,
 } from "@/lib/condominiums";
 import { average } from "@/lib/loans";
 import { changeReportStatus as saveReportStatus, getCondominiumReports } from "@/lib/reports";
 import {
+    cancelLoan,
     confirmCode,
     deleteArticle as removeArticle,
     deleteMyAccount,
@@ -48,6 +55,7 @@ import {
 } from "@/lib/articles";
 import { showError } from "@/lib/errors";
 import { matchesSearch } from "@/lib/data";
+import { useCondominiumUnread } from "@/lib/notifications";
 
 const SECTIONS = [
     { id: "home", label: "Inicio", icon: "house" },
@@ -56,6 +64,12 @@ const SECTIONS = [
     { id: "all", label: "Todos los préstamos", icon: "file" },
     { id: "reports", label: "Reportes", icon: "alert" },
 ];
+
+const TABS = {
+    articles: { text: "Artículos", search: "artículo" },
+    neighbors: { text: "Vecinos", search: "vecino" },
+    units: { text: "Unidades", search: "unidad" },
+};
 
 const ITEM =
     "flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium [&>svg]:shrink-0";
@@ -74,13 +88,17 @@ export default function CondominiumAdminPage() {
     const [units, setUnits] = useState([]);
     const [reports, setReports] = useState([]);
 
+    const [section, setSection] = useUrlState("seccion", "home");
+
     useEffect(() => {
         getCondominiumReports(id).then(({ reports }) => setReports(reports));
         getCondominiumLoans(id).then(setAllLoans);
         getMembers(id).then(setNeighbors);
         getPendingMembers(id).then(setApplicants);
         getUnits(id).then(setUnits);
-    }, [id]);
+    }, [id, section]);
+
+    const refreshUnits = () => Promise.all([getUnits(id).then(setUnits), getMembers(id).then(setNeighbors)]);
 
     const refreshMembers = () =>
         Promise.all([getMembers(id).then(setNeighbors), getPendingMembers(id).then(setApplicants)]);
@@ -89,7 +107,6 @@ export default function CondominiumAdminPage() {
     const received = ratings.filter((rating) => rating.to === me);
     const myRating = average(received);
 
-    const [section, setSection] = useUrlState("seccion", "home");
     const [previous, setPrevious] = useUrlState("anterior", "home");
     const openedNotificationsHere = useRef(false);
     const [tab, setTab] = useUrlState("pestana", "articles");
@@ -100,6 +117,10 @@ export default function CondominiumAdminPage() {
     const [modal, setModal] = useState(null);
     const [detailId, setDetailId] = useUrlState("articulo", null);
     const [confirm, setConfirm] = useState(null);
+
+    const unread = useCondominiumUnread(id, loans, section === "notifications");
+
+    const [openProfile] = useSingleAction(loadProfile);
 
     const { loading, condominium } = useCondominium(id);
 
@@ -150,8 +171,8 @@ export default function CondominiumAdminPage() {
         if (await runAction(removeArticle(id, article.id), refresh)) setDetailId(null);
     }
 
-    async function requestLoan(article, duration) {
-        if (!(await runAction(sendLoanRequest(article.id, duration), refresh))) return;
+    async function requestLoan(article, duration, message) {
+        if (!(await runAction(sendLoanRequest(article.id, duration, message), refresh))) return;
         setDetailId(null);
         setSection("loans");
     }
@@ -178,7 +199,7 @@ export default function CondominiumAdminPage() {
         }
     }
 
-    async function openProfile() {
+    async function loadProfile() {
         const fresh = await getMyProfile();
 
         if (!fresh) {
@@ -197,9 +218,9 @@ export default function CondominiumAdminPage() {
         setReports((prev) => prev.map((report) => (report.id === targetReportId ? { ...report, status } : report)));
     }
 
-    function handleConfirm() {
-        if (confirm?.type === "delete") deleteArticle(confirm.article);
-        if (confirm?.type === "kickOut") kickOut(confirm.neighbor);
+    async function handleConfirm() {
+        if (confirm?.type === "delete") await deleteArticle(confirm.article);
+        if (confirm?.type === "kickOut") await kickOut(confirm.neighbor);
         setConfirm(null);
     }
 
@@ -209,6 +230,7 @@ export default function CondominiumAdminPage() {
     const mine = visibleItems.filter((article) => article.owner === me);
     const fromOthers = visibleItems.filter((article) => article.owner !== me);
 
+    const visibleUnits = units.filter((unit) => matchesSearch(searchQuery, unit.name));
     const visibleNeighbors = neighbors.filter((neighbor) => matchesSearch(searchQuery, neighbor.name, neighbor.user));
 
     const inProgress = (articleId) => allLoans.some((loan) => loan.articleId === articleId && loan.status === "on_loan");
@@ -248,11 +270,12 @@ export default function CondominiumAdminPage() {
 
                         <button
                             type="button"
-                            aria-label="Notificaciones"
+                            aria-label={unread > 0 ? `Notificaciones, ${unread} sin leer` : "Notificaciones"}
                             onClick={openNotifications}
-                            className={HEADER_ICON}
+                            className={`${HEADER_ICON} relative`}
                         >
                             <Icon name="bell" size={28} />
+                            <UnreadBadge count={unread} />
                         </button>
 
                         <button type="button" aria-label="Perfil" onClick={openProfile} className={HEADER_ICON}>
@@ -263,10 +286,10 @@ export default function CondominiumAdminPage() {
                     {section === "home" && !detail && (
                         <div className="relative hidden sm:block">
                             <input
-                                aria-label={tab === "articles" ? "Buscar artículo" : "Buscar vecino"}
+                                aria-label={`Buscar ${(TABS[tab] ?? TABS.articles).search}`}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder={tab === "articles" ? "Buscar artículo..." : "Buscar vecino..."}
+                                placeholder={`Buscar ${(TABS[tab] ?? TABS.articles).search}...`}
                                 className="w-72 rounded-md border border-white/30 bg-transparent py-1.5 pl-4 pr-10 text-sm text-white outline-none placeholder:text-white/70 lg:w-80"
                             />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
@@ -334,6 +357,7 @@ export default function CondominiumAdminPage() {
                             loans={loans}
                             user={me}
                             onRespond={respond}
+                            onCancelLoan={(loan) => runAction(cancelLoan(loan.id), refresh)}
                             onGenerateCode={(loan) => generateCode(loan.id)}
                             onCode={registerCode}
                             ratings={ratings}
@@ -349,15 +373,15 @@ export default function CondominiumAdminPage() {
                             article={detail}
                             onBack={() => setDetailId(null)}
                             onRequest={
-                                detail.owner !== me ? (duration) => requestLoan(detail, duration) : undefined
+                                detail.owner !== me ? (duration, message) => requestLoan(detail, duration, message) : undefined
                             }
                             onDelete={() => setConfirm({ type: "delete", article: detail })}
-                            deleteBlocked={inProgress(detail.id)}
+                            deleteBlocked={detail.owner === me ? detail.status !== "available" : inProgress(detail.id)}
                         />
                     ) : (
                         <>
                             <div className="flex justify-center gap-6">
-                                {["articles", "neighbors"].map((tabName) => (
+                                {Object.keys(TABS).map((tabName) => (
                                     <button
                                         key={tabName}
                                         type="button"
@@ -369,7 +393,7 @@ export default function CondominiumAdminPage() {
                                                 : "border-neutral-400 bg-[#d3d6da] text-neutral-500 hover:bg-[#c5c9ce]"
                                         }`}
                                     >
-                                        {tabName === "articles" ? "Artículos" : "Vecinos"}
+                                        {TABS[tabName].text}
                                     </button>
                                 ))}
                             </div>
@@ -380,6 +404,15 @@ export default function CondominiumAdminPage() {
                                         neighbors={visibleNeighbors}
                                         onPermission={togglePermission}
                                         onKickOut={(neighbor) => setConfirm({ type: "kickOut", neighbor })}
+                                    />
+                                </div>
+                            ) : tab === "units" ? (
+                                <div className="mt-6">
+                                    <UnitsView
+                                        units={visibleUnits}
+                                        onCreate={(name) => runAction(createUnit(id, name), refreshUnits)}
+                                        onRename={(unit, name) => runAction(renameUnit(id, unit.id, name), refreshUnits)}
+                                        onDelete={(unit) => runAction(deleteUnit(id, unit.id), refreshUnits)}
                                     />
                                 </div>
                             ) : (

@@ -3,8 +3,11 @@
 import { useState } from "react";
 import { runAction, uploadProfilePicture } from "@/lib/articles";
 import { DIAL_CODES, digitsOnly, isPhoneValid } from "@/lib/data";
+import { useSingleAction } from "@/lib/useSingleAction";
+import { AccountModal } from "./AccountModal";
 import { Icon } from "./Icon";
 import { LIGHT_BUTTON, ConfirmDialog, Modal } from "./Modal";
+import { ReviewList } from "./ReviewList";
 
 const NAME = [
     ["paternalSurname", "Apellido paterno"],
@@ -13,18 +16,19 @@ const NAME = [
 ];
 
 export function ResidentProfileModal({ profile, received, onUpdate, onDelete, onClose }) {
-    const { rating, unit, photo: loadedPhoto, roles = [], ...initial } = profile;
+    const { rating, unit, photo: loadedPhoto, roles = [], email, username, ...initial } = profile;
     const [data, setData] = useState(initial);
     const [photo, setPhoto] = useState(loadedPhoto);
 
-    async function changePhoto(e) {
-        const file = e.target.files[0];
-        e.target.value = "";
+    const [changePhoto, uploading] = useSingleAction(uploadPhoto);
+
+    async function uploadPhoto(file) {
         if (!file || !(await runAction(uploadProfilePicture(file)))) return;
         setPhoto(URL.createObjectURL(file));
     }
     const [editing, setEditing] = useState(false);
     const [confirm, setConfirm] = useState(null);
+    const [showAccount, setShowAccount] = useState(false);
     const [showReceived, setShowReceived] = useState(false);
 
     const phoneOk = isPhoneValid(data.phone ?? "");
@@ -35,12 +39,12 @@ export function ResidentProfileModal({ profile, received, onUpdate, onDelete, on
         setEditing(false);
     }
 
-    function handleConfirm() {
+    async function handleConfirm() {
         if (confirm === "save") {
             setEditing(false);
-            onUpdate(data);
+            await onUpdate(data);
         } else {
-            onDelete();
+            await onDelete();
         }
         setConfirm(null);
     }
@@ -92,7 +96,12 @@ export function ResidentProfileModal({ profile, received, onUpdate, onDelete, on
                                     id="perfil-foto"
                                     type="file"
                                     accept="image/*"
-                                    onChange={changePhoto}
+                                    disabled={uploading}
+                                    onChange={(e) => {
+                                        const file = e.target.files[0];
+                                        e.target.value = "";
+                                        changePhoto(file);
+                                    }}
                                     className="sr-only"
                                 />
                             </label>
@@ -239,6 +248,13 @@ export function ResidentProfileModal({ profile, received, onUpdate, onDelete, on
                             </button>
                             <button
                                 type="button"
+                                onClick={() => setShowAccount(true)}
+                                className={`${LIGHT_BUTTON} mx-auto mt-3 block w-3/5 max-w-xs py-2 text-sm font-semibold`}
+                            >
+                                Cuenta y contraseña
+                            </button>
+                            <button
+                                type="button"
                                 onClick={() => setConfirm("delete")}
                                 className={`${LIGHT_BUTTON} mx-auto mt-3 block w-3/5 max-w-xs py-2 text-sm font-semibold`}
                             >
@@ -249,40 +265,16 @@ export function ResidentProfileModal({ profile, received, onUpdate, onDelete, on
                 </div>
             </Modal>
 
+            {showAccount && (
+                <AccountModal email={email} username={username} onClose={() => setShowAccount(false)} />
+            )}
+
             {showReceived && (
                 <Modal label="Calificaciones recibidas" onClose={() => setShowReceived(false)}>
                     <div className="max-h-[80vh] w-[min(92vw,420px)] overflow-y-auto rounded-[2rem] bg-white px-8 py-8">
                         <h2 className="m-0 text-center text-xl font-semibold">Calificaciones recibidas</h2>
 
-                        {received.length === 0 ? (
-                            <p className="mb-0 mt-4 text-center text-sm text-neutral-500">
-                                Aún no tienes calificaciones.
-                            </p>
-                        ) : (
-                            <ul className="m-0 mt-4 flex list-none flex-col gap-3 p-0">
-                                {received.map((review) => (
-                                    <li
-                                        key={`${review.loanId}-${review.from}`}
-                                        className="rounded-xl border border-neutral-300 px-4 py-3"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <p className="m-0 text-sm font-bold text-azul">{review.from}</p>
-                                            <span
-                                                role="img"
-                                                aria-label={`${review.stars} de 5 estrellas`}
-                                                className="text-amber-400"
-                                            >
-                                                {"★".repeat(review.stars)}
-                                                <span className="text-neutral-300">{"★".repeat(5 - review.stars)}</span>
-                                            </span>
-                                        </div>
-                                        {review.comment && (
-                                            <p className="mb-0 mt-1 break-words text-xs text-neutral-600">{review.comment}</p>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
+                        <ReviewList reviews={received} empty="Aún no tienes calificaciones." />
 
                         <button
                             type="button"

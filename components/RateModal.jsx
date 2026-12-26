@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useSingleAction } from "@/lib/useSingleAction";
 import { Modal } from "./Modal";
 
 export function RateModal({ neighbor, onSend, onCancel }) {
+    const [send, sending] = useSingleAction(onSend);
     const [stars, setStars] = useState(0);
     const [comment, setComment] = useState("");
 
@@ -12,7 +14,7 @@ export function RateModal({ neighbor, onSend, onCancel }) {
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (stars > 0) onSend(stars, comment.trim());
+                    if (stars > 0) send(stars, comment.trim());
                 }}
                 className="w-[min(92vw,360px)] rounded-[2rem] bg-white px-8 py-8 text-center"
             >
@@ -50,7 +52,7 @@ export function RateModal({ neighbor, onSend, onCancel }) {
 
                 <button
                     type="submit"
-                    disabled={stars === 0}
+                    disabled={stars === 0 || sending}
                     className="mx-auto mt-4 block w-3/5 cursor-pointer rounded-[15px] bg-oscuro py-2 text-sm font-semibold text-white transition hover:bg-oscuro-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     Enviar

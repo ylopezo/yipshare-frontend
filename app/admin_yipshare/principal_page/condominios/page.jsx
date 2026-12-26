@@ -66,8 +66,8 @@ export default function CondominiumsPage() {
                 <ConfirmDialog
                     title="¿Estás seguro?"
                     message={`Se eliminará el condominio «${dialog.condominium.name}». Esta acción no se puede deshacer.`}
-                    onConfirm={() => {
-                        deleteCondominium(dialog.condominium.id);
+                    onConfirm={async () => {
+                        await deleteCondominium(dialog.condominium.id);
                         setDialog(null);
                     }}
                     onCancel={() => setDialog(null)}
@@ -86,8 +86,8 @@ export default function CondominiumsPage() {
                 <ConfirmDialog
                     title="¿Guardar cambios?"
                     message={`Se actualizarán los datos del condominio «${dialog.condominium.name}».`}
-                    onConfirm={() => {
-                        editCondominium(dialog.updated);
+                    onConfirm={async () => {
+                        await editCondominium(dialog.updated);
                         setDialog(null);
                     }}
                     onCancel={() => setDialog({ type: "edit", condominium: dialog.condominium })}

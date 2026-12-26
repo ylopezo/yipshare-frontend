@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSingleAction } from "@/lib/useSingleAction";
 import { DARK_BUTTON } from "./Modal";
 
 export const REPORT_STATUSES = [
@@ -27,6 +28,8 @@ const READONLY_INPUT =
 export function ReportsView({ reports, onChangeStatus }) {
     const [selectedId, setSelectedId] = useState(null);
     const [status, setStatus] = useState("pending");
+
+    const [change, changing] = useSingleAction(onChangeStatus);
 
     const selected = reports.find((report) => report.id === selectedId) ?? null;
 
@@ -111,8 +114,8 @@ export function ReportsView({ reports, onChangeStatus }) {
 
                     <button
                         type="button"
-                        disabled={!selected || status === selected.status}
-                        onClick={() => selected && onChangeStatus(selected.id, status)}
+                        disabled={!selected || status === selected.status || changing}
+                        onClick={() => selected && change(selected.id, status)}
                         className={`${DARK_BUTTON} mx-auto mt-6 block w-full max-w-xs py-2 text-sm font-semibold`}
                     >
                         Modificar Estado

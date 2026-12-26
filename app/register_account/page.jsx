@@ -5,7 +5,7 @@ import { Field } from "@/components/Field";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getCountryCallingCode } from "libphonenumber-js";
-import { DIAL_CODES, digitsOnly, isPhoneValid } from "@/lib/data";
+import { DIAL_CODES, digitsOnly, isPhoneValid, VALID_EMAIL, VALID_PASSWORD, VALID_USERNAME } from "@/lib/data";
 import { apiRequest, registerAction } from "@/lib/session";
 import { homePage } from "@/lib/session";
 import Image from "next/image";
@@ -22,9 +22,6 @@ const ERROR_MESSAGES = {
 };
 
 const LETTERS_ONLY = /^[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+$/;
-const VALID_USERNAME = /^[a-zA-Z0-9_-]{3,50}$/;
-const VALID_PASSWORD = /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_])[!-~]{8,255}$/;
-const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const BACKEND_FIELD = {
     name: "givenNames",

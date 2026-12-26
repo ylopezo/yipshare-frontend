@@ -124,7 +124,6 @@ function AdminShell({ children }) {
                     title="¿Estás seguro?"
                     message="Se cerrará tu sesión de administrador."
                     onConfirm={async () => {
-                        setSignOutOpen(false);
                         await signOut();
                         router.replace("/login");
                     }}

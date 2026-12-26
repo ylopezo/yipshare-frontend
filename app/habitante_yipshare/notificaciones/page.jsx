@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { LogoSessionMenu } from "@/components/LogoSessionMenu";
 import { NotificationList } from "@/components/NotificationList";
-import { markAsRead, getNotifications } from "@/lib/notifications";
+import { runAction } from "@/lib/articles";
+import { deleteNotification, markAsRead, getNotifications } from "@/lib/notifications";
 
 export default function NotificationsPage() {
     const [notifications, setNotifications] = useState(null);
@@ -16,6 +17,11 @@ export default function NotificationsPage() {
             markAsRead(list);
         });
     }, []);
+
+    async function remove(notificationId) {
+        if (await runAction(deleteNotification(notificationId)))
+            setNotifications((prev) => prev.filter((notification) => notification.id !== notificationId));
+    }
 
     return (
         <div className="flex h-dvh flex-col overflow-hidden bg-fondo font-sans text-black">
@@ -37,7 +43,7 @@ export default function NotificationsPage() {
                 {notifications === null ? null : notifications.length === 0 ? (
                     <p className="m-0 text-sm text-neutral-500">No tienes notificaciones.</p>
                 ) : (
-                    <NotificationList notifications={notifications} />
+                    <NotificationList notifications={notifications} onDelete={remove} />
                 )}
             </main>
         </div>

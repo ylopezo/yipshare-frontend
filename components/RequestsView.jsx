@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Avatar } from "./Avatar";
 import { DARK_BUTTON, ConfirmDialog } from "./Modal";
 
 export function RequestsView({ applicants, units, onRespond }) {
@@ -23,6 +24,7 @@ export function RequestsView({ applicants, units, onRespond }) {
                             key={applicant.id}
                             className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-neutral-400 bg-white px-4 py-3"
                         >
+                            <Avatar photo={applicant.photo} size={40} />
                             <div className="min-w-0 flex-1 basis-40">
                                 <p className="m-0 break-words text-sm font-bold">{applicant.name}</p>
                                 <p className="m-0 text-xs text-neutral-500">Indicó: {applicant.unit}</p>
@@ -79,8 +81,8 @@ export function RequestsView({ applicants, units, onRespond }) {
                             ? `${pending.a.name} se unirá al condominio como vecino de Dpto/Casa ${unitName(pending.unitId)}.`
                             : `Se rechazará la solicitud de ${pending.a.name} (Dpto/Casa ${pending.a.unit}).`
                     }
-                    onConfirm={() => {
-                        onRespond(pending.a, pending.accept, pending.unitId);
+                    onConfirm={async () => {
+                        await onRespond(pending.a, pending.accept, pending.unitId);
                         setPending(null);
                     }}
                     onCancel={() => setPending(null)}

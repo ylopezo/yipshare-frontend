@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { signIn, homePage } from "@/lib/session";
 import Image from "next/image";
+import { useSingleAction } from "@/lib/useSingleAction";
 import { YipBackground } from "@/components/YipBackground";
 
 const SESSION_NOTICES = {
@@ -43,9 +44,9 @@ export default function LoginPage() {
         return () => window.removeEventListener("pageshow", onPageShow);
     }, []);
 
-    async function handleSubmit(e) {
-        e.preventDefault();
+    const [enter, entering] = useSingleAction(submit);
 
+    async function submit() {
         const userErr = user.trim() ? "" : "Ingresa tu usuario.";
         const passwordErr = password.trim() ? "" : "Ingresa tu contraseña.";
 
@@ -83,7 +84,10 @@ export default function LoginPage() {
 
             <form
                 noValidate
-                onSubmit={handleSubmit}
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    enter();
+                }}
                 className="relative w-full max-w-md rounded-[2rem] bg-white px-6 pb-4 pt-6"
             >
                 <h1 className="m-0 text-center text-3xl font-semibold">Iniciar Sesión</h1>
@@ -120,7 +124,8 @@ export default function LoginPage() {
                 <div className="mt-2 flex justify-center">
                     <button
                         type="submit"
-                        className="w-3/4 cursor-pointer rounded-lg bg-oscuro py-2 text-white transition hover:bg-oscuro-hover"
+                        disabled={entering}
+                        className="w-3/4 cursor-pointer rounded-lg bg-oscuro py-2 text-white transition hover:bg-oscuro-hover disabled:cursor-wait disabled:opacity-60"
                     >
                         Entrar
                     </button>

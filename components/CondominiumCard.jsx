@@ -32,6 +32,12 @@ export function CondominiumCard({ condominium, role }) {
                 <p className="m-0 mt-1 text-lg font-bold text-azul-texto">{condominium.name}</p>
 
                 <p className="m-0 text-xs font-semibold text-black">Admin: {condominium.admin}</p>
+
+                {condominium.pending > 0 && (
+                    <p className="m-0 mt-1 text-xs font-bold text-amber-900">
+                        {condominium.pending === 1 ? "1 solicitud pendiente" : `${condominium.pending} solicitudes pendientes`}
+                    </p>
+                )}
             </div>
         </Link>
     );

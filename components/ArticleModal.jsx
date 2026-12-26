@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { DAYS } from "@/lib/loans";
+import { useSingleAction } from "@/lib/useSingleAction";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
@@ -33,6 +34,8 @@ export function ArticleModal({ article, onSave, onCancel }) {
     const [image, setImage] = useState(article?.image ?? null);
     const [file, setFile] = useState(null);
 
+    const [save, saving] = useSingleAction(onSave);
+
     const selectedFile = useRef(null);
 
     const title = article ? "Editar artículo" : "Agregar artículo";
@@ -53,7 +56,7 @@ export function ArticleModal({ article, onSave, onCancel }) {
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (!isValid || !category || !condition) return;
-                    onSave({
+                    save({
                         name: name.trim(),
                         category,
                         description: description.trim(),
@@ -189,7 +192,7 @@ export function ArticleModal({ article, onSave, onCancel }) {
 
                 <button
                     type="submit"
-                    disabled={!isValid}
+                    disabled={!isValid || saving}
                     className="mx-auto mt-8 block w-3/5 max-w-xs cursor-pointer rounded-xl bg-oscuro py-2 text-sm font-semibold text-white hover:bg-oscuro-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     Guardar

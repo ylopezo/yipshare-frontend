@@ -7,6 +7,7 @@ import { CondominiumCard } from "@/components/CondominiumCard";
 import { CreateCondominiumModal } from "@/components/CreateCondominiumModal";
 import { Icon } from "@/components/Icon";
 import { useUser } from "@/components/RequireSession";
+import { UnreadBadge } from "@/components/UnreadBadge";
 import { LogoSessionMenu } from "@/components/LogoSessionMenu";
 import { ConfirmDialog } from "@/components/Modal";
 import { JoinCondominiumModal } from "@/components/JoinCondominiumModal";
@@ -18,6 +19,7 @@ import { deleteMyAccount, getMyProfile, getMyReviews, runAction, updateMyProfile
 import { average } from "@/lib/loans";
 import { showError } from "@/lib/errors";
 import { matchesSearch } from "@/lib/data";
+import { useSingleAction } from "@/lib/useSingleAction";
 
 const JOIN_ERRORS = {
     404: "No existe un condominio aprobado con ese código.",
@@ -133,7 +135,9 @@ export default function ResidentHomePage() {
         );
     };
 
-    async function openProfile() {
+    const [openProfile] = useSingleAction(loadProfile);
+
+    async function loadProfile() {
         const fresh = await getMyProfile();
 
         if (!fresh) {
@@ -211,14 +215,7 @@ export default function ResidentHomePage() {
                             className="relative cursor-pointer rounded-full p-1 text-white transition hover:bg-white/10"
                         >
                             <Icon name="bell" size={28} />
-                            {unread > 0 && (
-                                <span
-                                    aria-hidden="true"
-                                    className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white ring-2 ring-azul"
-                                >
-                                    {unread > 9 ? "9+" : unread}
-                                </span>
-                            )}
+                            <UnreadBadge count={unread} />
                         </Link>
 
                         <button
@@ -353,8 +350,8 @@ export default function ResidentHomePage() {
                 <ConfirmDialog
                     title={confirmation.title}
                     message={confirmation.message}
-                    onConfirm={() => {
-                        confirmation.run();
+                    onConfirm={async () => {
+                        await confirmation.run();
                         setConfirmation(null);
                     }}
                     onCancel={() => setConfirmation(null)}
